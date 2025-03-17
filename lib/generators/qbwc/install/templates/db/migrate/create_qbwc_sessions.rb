@@ -1,6 +1,6 @@
-class CreateQbwcSessions < ActiveRecord::Migration
+class CreateQbwcSessions < ActiveRecord::Migration[5.0]
   def change
-    create_table :qbwc_sessions do |t|
+    create_table :qbwc_sessions, :force => true do |t|
       t.string :ticket
       t.string :user
       t.string :company, :limit => 1000
@@ -8,9 +8,9 @@ class CreateQbwcSessions < ActiveRecord::Migration
       t.string :current_job
       t.string :iterator_id
       t.string :error, :limit => 1000
-      t.string :pending_jobs, :limit => 1000, :null => false, :default => ''
+      t.text :pending_jobs, :null => false, :default => ''
 
-      t.timestamps
+      t.timestamps :null => false
     end
   end
 end

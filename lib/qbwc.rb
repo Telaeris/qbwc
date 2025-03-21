@@ -44,7 +44,7 @@ module QBWC
 
   # Unique user GUID. If you want access by multiple users to the same file, you will need to modify this in the generated QWC file.
   mattr_accessor :owner_id
-  @@owner_id = '{57F3B9B1-86F1-4fcc-B1EE-566DE1813D20}'
+  @@owner_id = '{57F3B9B1-86F1-4fcc-B1EE-566DE1813D22}'
 
   # How often to run web service (in minutes) or nil to only run manually.
   mattr_accessor :minutes_to_run

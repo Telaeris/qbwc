@@ -20,12 +20,14 @@ class QBWC::ActiveRecord::Job < QBWC::Job
 
   # Creates and persists a job.
   def self.add_job(name, enabled, company, worker_class, requests, data)
+    QBWC.logger_info("ADDING/UPDATING JOB IN DATABASE - Name: '#{name}'", context: 'AR_JOB')
     worker_class = worker_class.to_s
     ar_job = find_ar_job_with_name(name).first_or_initialize
     ar_job.company = company
     ar_job.enabled = enabled
     ar_job.worker_class = worker_class
     ar_job.save!
+    QBWC.logger_info("Job '#{name}' saved to database - ID: #{ar_job.id} | Enabled: #{enabled}", context: 'AR_JOB')
 
     jb = self.new(name, enabled, company, worker_class, requests, data)
     unless requests.nil? || requests.empty?
@@ -33,6 +35,7 @@ class QBWC::ActiveRecord::Job < QBWC::Job
 
       jb.requests = request_hash
       ar_job.update_attribute :requests, request_hash
+      QBWC.logger_info("Job '#{name}' requests persisted - Request count: #{[requests].flatten.length}", context: 'AR_JOB')
     end
     jb.requests_provided_when_job_added = (! requests.nil? && ! requests.empty?)
     jb.data = data
@@ -107,10 +110,12 @@ class QBWC::ActiveRecord::Job < QBWC::Job
 
   def advance_next_request(session)
     nr = request_index(session)
+    QBWC.logger_info("Job '#{name}' - Advancing request index in database: #{nr} -> #{nr + 1}", context: 'AR_JOB')
     set_request_index session, nr + 1
   end
 
   def reset
+    QBWC.logger_info("Job '#{name}' - RESET (clearing request index in database)", context: 'AR_JOB')
     super
     job = find_ar_job
     job.update_all :request_index => {}

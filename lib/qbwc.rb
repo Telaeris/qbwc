@@ -62,9 +62,47 @@ module QBWC
   mattr_reader :on_error
   @@on_error = 'stopOnError'
 
-  # Logger to use.
+  # Logger to use. Defaults to log/quickbooks_sync.log
   mattr_accessor :logger
-  @@logger = Rails.logger
+  @@logger = nil
+
+  # Enable/disable QBWC debug logging
+  mattr_accessor :log_enabled
+  @@log_enabled = true
+
+  def self.logger
+    @@logger ||= Logger.new(Rails.root.join('log', 'quickbooks_sync.log'), 'daily').tap do |log|
+      log.formatter = proc do |severity, datetime, progname, msg|
+        "#{datetime.strftime('%Y-%m-%d %H:%M:%S.%L')} [#{severity}] #{msg}\n"
+      end
+    end
+  end
+
+  # Logger helper method for QBWC debugging with descriptive formatting
+  def self.logger_info(message, context: nil, level: :info)
+    return unless log_enabled
+
+    log_target = logger
+    return unless log_target
+
+    timestamp = Time.now.strftime('%Y-%m-%d %H:%M:%S.%L')
+    formatted_message = "[QBWC #{timestamp}]"
+    formatted_message += " [#{context}]" if context
+    formatted_message += " #{message}"
+
+    case level
+    when :debug
+      log_target.debug(formatted_message)
+    when :info
+      log_target.info(formatted_message)
+    when :warn
+      log_target.warn(formatted_message)
+    when :error
+      log_target.error(formatted_message)
+    else
+      log_target.info(formatted_message)
+    end
+  end
   
   # Some log lines contain sensitive information
   mattr_accessor :log_requests_and_responses
@@ -95,8 +133,10 @@ module QBWC
 
     def pending_jobs(company, session = QBWC::Session.get)
       js = jobs
-      QBWC.logger.info "#{js.length} jobs exist, checking for pending jobs for company '#{company}'."
-      storage_module::Job.sort_in_time_order(js.select {|job| job.company == company && job.pending?(session)})
+      QBWC.logger_info("#{js.length} jobs exist, checking for pending jobs for company '#{company}'", context: 'JOB')
+      pending = storage_module::Job.sort_in_time_order(js.select {|job| job.company == company && job.pending?(session)})
+      QBWC.logger_info("Found #{pending.length} pending jobs: #{pending.map(&:name).join(', ')}", context: 'JOB')
+      pending
     end
     
     def set_session_initializer(&block)

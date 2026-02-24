@@ -63,7 +63,7 @@ module QBWC
   @@on_error = 'stopOnError'
 
   # Logger to use. Defaults to log/quickbooks_sync.log
-  mattr_accessor :logger
+  # Use QBWC.logger to get the logger, and QBWC.logger = to set a custom logger
   @@logger = nil
 
   # Enable/disable QBWC debug logging
@@ -71,7 +71,17 @@ module QBWC
   @@log_enabled = true
 
   def self.logger
-    @@logger ||= Logger.new(Rails.root.join('log', 'quickbooks_sync.log'), 'daily').tap do |log|
+    @@logger ||= default_logger
+  end
+
+  def self.logger=(custom_logger)
+    @@logger = custom_logger
+  end
+
+  def self.default_logger
+    log_path = defined?(Rails.root) && Rails.root ? Rails.root.join('log', 'quickbooks_sync.log') : 'log/quickbooks_sync.log'
+    Logger.new(log_path, 'daily').tap do |log|
+      log.level = Logger::DEBUG
       log.formatter = proc do |severity, datetime, progname, msg|
         "#{datetime.strftime('%Y-%m-%d %H:%M:%S.%L')} [#{severity}] #{msg}\n"
       end

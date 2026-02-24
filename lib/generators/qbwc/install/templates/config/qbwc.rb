@@ -47,7 +47,7 @@ QBWC.configure do |c|
   c.on_error = :stop
 
   # Logger to use.
-  c.logger = Rails.logger
+  # c.logger = Rails.logger
 
   # Some log lines contain sensitive information
   # (default false on production, true otherwise)

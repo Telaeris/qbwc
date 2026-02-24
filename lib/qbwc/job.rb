@@ -8,8 +8,9 @@ class QBWC::Job
     @company = company || QBWC.company_file_path
     @worker_class = worker_class
     @data = data
-
-    QBWC.logger_info("JOB CREATED - Name: '#{name}' | Company: '#{@company}' | Worker: #{worker_class} | Enabled: #{enabled}", context: 'JOB')
+    unless name&.match(/check_for_/).present?
+      QBWC.logger_info("JOB CREATED - Name: '#{name}' | Company: '#{@company}' | Worker: #{worker_class} | Enabled: #{enabled}", context: 'JOB')
+    end
 
     default_key = [nil, company]
     requests = [requests].compact unless Hash === requests || Array === requests

@@ -82,9 +82,6 @@ module QBWC
     log_path = defined?(Rails.root) && Rails.root ? Rails.root.join('log', 'quickbooks_sync.log') : 'log/quickbooks_sync.log'
     Logger.new(log_path, 'daily').tap do |log|
       log.level = Logger::DEBUG
-      log.formatter = proc do |severity, datetime, progname, msg|
-        "#{datetime.strftime('%Y-%m-%d %H:%M:%S.%L')} [#{severity}] #{msg}\n"
-      end
     end
   end
 
@@ -95,8 +92,8 @@ module QBWC
     log_target = logger
     return unless log_target
 
-    timestamp = Time.now.strftime('%Y-%m-%d %H:%M:%S.%L')
-    formatted_message = "[QBWC #{timestamp}]"
+    timestamp = Time.now.utc.strftime('%Y%m%d.%H:%M:%S')
+    formatted_message = "[QBWC #{timestamp} UTC]"
     formatted_message += " [#{context}]" if context
     formatted_message += " #{message}"
 

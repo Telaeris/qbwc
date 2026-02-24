@@ -20,14 +20,18 @@ class QBWC::ActiveRecord::Job < QBWC::Job
 
   # Creates and persists a job.
   def self.add_job(name, enabled, company, worker_class, requests, data)
-    QBWC.logger_info("ADDING/UPDATING JOB IN DATABASE - Name: '#{name}'", context: 'AR_JOB')
+    unless name&.match(/check_for_|query_/).present?
+      QBWC.logger_info("ADDING/UPDATING JOB IN DATABASE - Name: '#{name}'", context: 'AR_JOB')
+    end
     worker_class = worker_class.to_s
     ar_job = find_ar_job_with_name(name).first_or_initialize
     ar_job.company = company
     ar_job.enabled = enabled
     ar_job.worker_class = worker_class
     ar_job.save!
-    QBWC.logger_info("Job '#{name}' saved to database - ID: #{ar_job.id} | Enabled: #{enabled}", context: 'AR_JOB')
+    unless name&.match(/check_for_|query_/).present?
+      QBWC.logger_info("Job '#{name}' saved to database - ID: #{ar_job.id} | Enabled: #{enabled}", context: 'AR_JOB')
+    end
 
     jb = self.new(name, enabled, company, worker_class, requests, data)
     unless requests.nil? || requests.empty?
@@ -35,7 +39,9 @@ class QBWC::ActiveRecord::Job < QBWC::Job
 
       jb.requests = request_hash
       ar_job.update_attribute :requests, request_hash
-      QBWC.logger_info("Job '#{name}' requests persisted - Request count: #{[requests].flatten.length}", context: 'AR_JOB')
+      unless name&.match(/check_for_|query_/).present?
+        QBWC.logger_info("Job '#{name}' requests persisted - Request count: #{[requests].flatten.length}", context: 'AR_JOB')
+      end
     end
     jb.requests_provided_when_job_added = (! requests.nil? && ! requests.empty?)
     jb.data = data

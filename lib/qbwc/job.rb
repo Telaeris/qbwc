@@ -8,7 +8,7 @@ class QBWC::Job
     @company = company || QBWC.company_file_path
     @worker_class = worker_class
     @data = data
-    unless name&.match(/check_for_/).present?
+    unless name&.match(/check_for_|query_/).present?
       QBWC.logger_info("JOB CREATED - Name: '#{name}' | Company: '#{@company}' | Worker: #{worker_class} | Enabled: #{enabled}", context: 'JOB')
     end
 
@@ -54,7 +54,9 @@ class QBWC::Job
       return false
     end
     sr = worker.should_run?(self, session, @data)
-    QBWC.logger_info("Job '#{name}' - Worker.should_run? returned: #{sr ? 'YES' : 'NO'}", context: 'JOB')
+    unless name&.match(/check_for_|query_/).present?
+      QBWC.logger_info("Job '#{name}' - Worker.should_run? returned: #{sr ? 'YES' : 'NO'}", context: 'JOB')
+    end
     return sr
   end
 

@@ -82,6 +82,7 @@ module QBWC
     log_path = defined?(Rails.root) && Rails.root ? Rails.root.join('log', 'quickbooks_sync.log') : 'log/quickbooks_sync.log'
     Logger.new(log_path, 'daily').tap do |log|
       log.level = Logger::DEBUG
+      log.formatter = proc { |severity, datetime, progname, msg| "#{msg}\n" }
     end
   end
 

@@ -93,7 +93,7 @@ QWC
     end
 
     def server_version
-      QBWC.logger_info("ServerVersion request received from QuickBooks Web Connector", context: 'VERSION')
+      QBWC.logger_info("ServerVersion request received from QuickBooks Web Connector", context: 'QB -> CRM')
       render :soap => {"tns:serverVersionResult" => server_version_response}
     end
 
@@ -144,48 +144,48 @@ QWC
     end
 
     def send_request
-      QBWC.logger_info("-" * 60, context: 'SEND_REQUEST')
-      QBWC.logger_info("SEND REQUEST TO QUICKBOOKS - BEGIN", context: 'SEND_REQUEST')
-      QBWC.logger_info("Session Ticket: #{params[:ticket]}", context: 'SEND_REQUEST')
-      QBWC.logger_info("QuickBooks Company File: #{params[:strCompanyFilename]}", context: 'SEND_REQUEST')
-      QBWC.logger_info("QuickBooks XML Version: #{params[:qbXMLMajorVers]}.#{params[:qbXMLMinorVers]}, Country: #{params[:qbXMLCountry]}", context: 'SEND_REQUEST')
+      QBWC.logger_info("-" * 60, context: 'CRM -> QB')
+      QBWC.logger_info("SEND REQUEST TO QUICKBOOKS - BEGIN", context: 'CRM -> QB')
+      QBWC.logger_info("Session Ticket: #{params[:ticket]}", context: 'CRM -> QB')
+      QBWC.logger_info("QuickBooks Company File: #{params[:strCompanyFilename]}", context: 'CRM -> QB')
+      QBWC.logger_info("QuickBooks XML Version: #{params[:qbXMLMajorVers]}.#{params[:qbXMLMinorVers]}, Country: #{params[:qbXMLCountry]}", context: 'CRM -> QB')
       
       request = @session.request_to_send
       
       if request.present?
-        QBWC.logger_info("Sending QBXML request to QuickBooks Desktop - Request Size: #{request.to_s.length} bytes", context: 'SEND_REQUEST')
-        QBWC.logger_info("Request XML: #{request}", context: 'SEND_REQUEST', level: :debug) if QBWC.log_requests_and_responses
+        QBWC.logger_info("Sending QBXML request to QuickBooks Desktop - Request Size: #{request.to_s.length} bytes", context: 'CRM -> QB')
+        QBWC.logger_info("Request XML: #{request}", context: 'CRM -> QB', level: :debug) if QBWC.log_requests_and_responses
       else
-        QBWC.logger_info("No more requests to send - All jobs completed, returning empty response to QBWC", context: 'SEND_REQUEST')
+        QBWC.logger_info("No more requests to send - All jobs completed, returning empty response to QBWC", context: 'CRM -> QB')
       end
-      QBWC.logger_info("SEND REQUEST TO QUICKBOOKS - END", context: 'SEND_REQUEST')
-      QBWC.logger_info("-" * 60, context: 'SEND_REQUEST')
+      QBWC.logger_info("SEND REQUEST TO QUICKBOOKS - END", context: 'CRM -> QB')
+      QBWC.logger_info("-" * 60, context: 'CRM -> QB')
       render :soap => {'tns:sendRequestXMLResult' => request}
     end
 
     def receive_response
-      QBWC.logger_info("-" * 60, context: 'RECEIVE_RESPONSE')
-      QBWC.logger_info("RECEIVE RESPONSE FROM QUICKBOOKS - BEGIN", context: 'RECEIVE_RESPONSE')
-      QBWC.logger_info("Session Ticket: #{params[:ticket]}", context: 'RECEIVE_RESPONSE')
+      QBWC.logger_info("-" * 60, context: 'QB -> CRM')
+      QBWC.logger_info("RECEIVE RESPONSE FROM QUICKBOOKS - BEGIN", context: 'QB -> CRM')
+      QBWC.logger_info("Session Ticket: #{params[:ticket]}", context: 'QB -> CRM')
       
       if params[:hresult]
-        QBWC.logger_info("ERROR RECEIVED FROM QUICKBOOKS", context: 'RECEIVE_RESPONSE', level: :error)
-        QBWC.logger_info("HRESULT Error Code: #{params[:hresult]}", context: 'RECEIVE_RESPONSE', level: :error)
-        QBWC.logger_info("Error Message: #{params[:message]}", context: 'RECEIVE_RESPONSE', level: :error)
+        QBWC.logger_info("ERROR RECEIVED FROM QUICKBOOKS", context: 'QB -> CRM', level: :error)
+        QBWC.logger_info("HRESULT Error Code: #{params[:hresult]}", context: 'QB -> CRM', level: :error)
+        QBWC.logger_info("Error Message: #{params[:message]}", context: 'QB -> CRM', level: :error)
         @session.error = params[:message]
         @session.status_code = params[:hresult]
         @session.status_severity = 'Error'
       else
         response_size = params[:response].to_s.length
-        QBWC.logger_info("Response successfully received from QuickBooks Desktop - Response Size: #{response_size} bytes", context: 'RECEIVE_RESPONSE')
-        QBWC.logger_info("Response XML: #{params[:response]}", context: 'RECEIVE_RESPONSE', level: :debug) if QBWC.log_requests_and_responses
+        QBWC.logger_info("Response successfully received from QuickBooks Desktop - Response Size: #{response_size} bytes", context: 'QB -> CRM')
+        QBWC.logger_info("Response XML: #{params[:response]}", context: 'QB -> CRM', level: :debug) if QBWC.log_requests_and_responses
       end
       @session.response = params[:response]
       
       result = (QBWC::on_error == 'continueOnError' || @session.error.nil?) ? @session.progress : -1
-      QBWC.logger_info("Sync Progress: #{result}% | Has Error: #{@session.error ? 'YES' : 'NO'}", context: 'RECEIVE_RESPONSE')
-      QBWC.logger_info("RECEIVE RESPONSE FROM QUICKBOOKS - END", context: 'RECEIVE_RESPONSE')
-      QBWC.logger_info("-" * 60, context: 'RECEIVE_RESPONSE')
+      QBWC.logger_info("Sync Progress: #{result}% | Has Error: #{@session.error ? 'YES' : 'NO'}", context: 'QB -> CRM')
+      QBWC.logger_info("RECEIVE RESPONSE FROM QUICKBOOKS - END", context: 'QB -> CRM')
+      QBWC.logger_info("-" * 60, context: 'QB -> CRM')
       render :soap => {'tns:receiveResponseXMLResult' => result}
     end
 

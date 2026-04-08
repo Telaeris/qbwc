@@ -211,6 +211,126 @@ Similarly, it is possible to set a block to be run upon successful completion of
 
 Note that if `QBWC.on_error == :stop` and an error is encountered, this block will not be run.
 
+## Batch sync-up pattern (single-session sync) ##
+
+By default, QBWC loads `pending_jobs` once at the start of each session via `@pending_jobs ||=`. This means if your workflow detects records that need syncing and adds individual jobs mid-session (e.g. one job per record), those jobs won't execute until the *next* session. For a resource with dependencies (e.g. an Invoice that depends on a Company and Items), this can require 2-3 sessions before everything is fully synced.
+
+The solution is a **batch sync-up worker** that queries for all pending records at request time and builds all QBXML requests inline within a single pre-registered job. Since the job exists before the session starts, all requests execute in one session.
+
+### Step 1: Add query methods to your models
+
+Each synced model needs methods that return records pending sync:
+
+```ruby
+class Customer < ApplicationRecord
+  # Records that need to be added to QuickBooks (no qb_list_id yet)
+  def self.records_for_new_sync
+    where(qb_list_id: nil)
+      .where("ISNULL(deleted_at)")
+      .where.not(created_by: 0) # exclude records created by QB itself
+  end
+
+  # Records modified in the app since last QB sync
+  def self.records_for_mod_sync
+    where.not(qb_list_id: nil)
+      .where("ISNULL(deleted_at)")
+      .where("updated_at > qb_last_modified_at")
+      .where.not(updated_by: 0)
+  end
+end
+```
+
+### Step 2: Create a standard sync-up worker for building QBXML
+
+This worker knows how to build add/mod requests for a single record:
+
+```ruby
+class CustomerSyncUpWorker < QBWC::Worker
+  def requests(job, session, data)
+    record = Customer.find(data[:request_id])
+    if data[:action] == :create
+      { :customer_add_rq => {
+          xml_attributes: { "requestID" => record.id },
+          :customer_add => record.get_qb_xml_fields_as_hash
+      }}
+    else
+      { :customer_mod_rq => {
+          xml_attributes: { "requestID" => record.id },
+          :customer_mod => record.get_qb_xml_fields_as_hash
+      }}
+    end
+  end
+
+  def handle_response(r, session, job, request, data)
+    Customer.create_or_update_from_qb_response(r)
+  end
+end
+```
+
+### Step 3: Create the batch worker
+
+The batch worker iterates over all pending records and delegates request building to the standard sync-up worker:
+
+```ruby
+class BatchSyncUpWorker < QBWC::Worker
+  def requests(job, session, data)
+    klass = data[:klass]
+    sync_up_worker = data[:sync_up_worker_class].new
+    all_requests = []
+
+    if klass.respond_to?(:records_for_new_sync)
+      klass.records_for_new_sync.each do |record|
+        req = sync_up_worker.requests(job, session,
+          { request_id: record.id, action: :create })
+        all_requests << req if req.present?
+      end
+    end
+
+    if klass.respond_to?(:records_for_mod_sync)
+      klass.records_for_mod_sync.each do |record|
+        req = sync_up_worker.requests(job, session,
+          { request_id: record.id, action: :update })
+        all_requests << req if req.present?
+      end
+    end
+
+    all_requests
+  end
+
+  def handle_response(r, session, job, request, data)
+    data[:klass].send(data[:response_method], r)
+  end
+end
+```
+
+### Step 4: Register batch jobs at app startup
+
+Register one batch job per resource. These jobs persist in the database and run every session, but only generate requests when there are actually records to sync:
+
+```ruby
+# In an initializer or startup hook
+QBWC.add_job(:batch_sync_up_customers, true, company_file, BatchSyncUpWorker, nil,
+  { klass: Customer, sync_up_worker_class: CustomerSyncUpWorker,
+    response_method: :create_or_update_from_qb_response })
+
+QBWC.add_job(:batch_sync_up_items, true, company_file, BatchSyncUpWorker, nil,
+  { klass: Item, sync_up_worker_class: ItemSyncUpWorker,
+    response_method: :create_or_update_from_qb_response })
+```
+
+### Dependency ordering
+
+If resources have dependencies (e.g. an Invoice references a Customer and Items), register jobs in dependency order so upstream resources sync first:
+
+```ruby
+# Tier 0: Independent resources (Accounts, Vendors)
+# Tier 1: Resources that depend on Tier 0 (Items, SalesReps)
+# Tier 2: Resources that depend on Tier 1 (Estimates, Invoices)
+# Tier 3: Resources that depend on Tier 2 (Payments)
+```
+
+Since QBWC processes jobs sequentially, registering them in this order ensures that a Customer syncs before its Invoice, all within one session.
+
 ## Handling errors ##
 
 By default, when an error response is received from QuickBooks, `QBWC::Worker#handle_response` will be invoked but no further requests will be processed in the current job or in subsequent jobs. However, the job will remain persisted and so will be attempted again at next QuickBooks Web Connector session. Unless there is some intervention, presumably the job will fail again and block all remaining jobs and their requests from being serviced.

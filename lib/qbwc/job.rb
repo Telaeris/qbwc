@@ -9,7 +9,7 @@ class QBWC::Job
     @worker_class = worker_class
     @data = data
     unless name&.match(/check_for_|query_/).present?
-      QBWC.logger_info("JOB CREATED - Name: '#{name}' | Company: '#{@company}' | Worker: #{worker_class} | Enabled: #{enabled}", context: 'JOB')
+      QBWC.log("JOB CREATED - Name: '#{name}' | Company: '#{@company}' | Worker: #{worker_class} | Enabled: #{enabled}", context: 'JOB', level: :debug)
     end
 
     default_key = [nil, company]
@@ -25,18 +25,18 @@ class QBWC::Job
   end
 
   def process_response(qbxml_response, response, session, advance)
-    QBWC.logger_info("Job '#{name}' - PROCESSING QUICKBOOKS RESPONSE | Advance to next: #{advance}", context: 'JOB')
-    QBWC.logger_info("Job '#{name}' - Response content: #{qbxml_response}", context: 'JOB', level: :debug) if QBWC.log_requests_and_responses
+    QBWC.log("Job '#{name}' - PROCESSING QUICKBOOKS RESPONSE | Advance to next: #{advance}", context: 'JOB')
+    QBWC.log("Job '#{name}' - Response content: #{qbxml_response}", context: 'JOB', level: :debug) if QBWC.log_requests_and_responses
     request_list = requests(session)
     completed_request = request_list[request_index(session)] if request_list
     advance_next_request(session) if advance
-    QBWC.logger_info("Job '#{name}' - Delegating to worker.handle_response", context: 'JOB')
+    QBWC.log("Job '#{name}' - Delegating to worker.handle_response", context: 'JOB')
     worker.handle_response(response, session, self, completed_request, data)
   end
 
   def advance_next_request(session)
     new_index = request_index(session) + 1
-    QBWC.logger_info("Job '#{name}' - Advancing request index: #{request_index(session)} -> #{new_index}", context: 'JOB')
+    QBWC.log("Job '#{name}' - Advancing request index: #{request_index(session)} -> #{new_index}", context: 'JOB')
     @request_index[session.key] = new_index
   end
 
@@ -50,12 +50,12 @@ class QBWC::Job
 
   def pending?(session)
     if !enabled?
-      QBWC.logger_info("Job '#{name}' - SKIPPED (not enabled)", context: 'JOB')
+      QBWC.log("Job '#{name}' - SKIPPED (not enabled)", context: 'JOB')
       return false
     end
     sr = worker.should_run?(self, session, @data)
     unless name&.match(/check_for_|query_/).present?
-      QBWC.logger_info("Job '#{name}' - Worker.should_run? returned: #{sr ? 'YES' : 'NO'}", context: 'JOB')
+      QBWC.log("Job '#{name}' - Worker.should_run? returned: #{sr ? 'YES' : 'NO'}", context: 'JOB')
     end
     return sr
   end
@@ -108,28 +108,28 @@ class QBWC::Job
 
     # Generate and save the requests to run when starting the job.
     if (reqs.nil? || reqs.empty?) && ! self.requests_provided_when_job_added
-      QBWC.logger_info("Job '#{name}' - Generating QBXML requests from worker", context: 'JOB')
+      QBWC.log("Job '#{name}' - Generating QBXML requests from worker", context: 'JOB')
       greqs = worker.requests(self, session, @data)
       greqs = [greqs] unless greqs.nil? || greqs.is_a?(Array)
       set_requests session, greqs
       reqs = requests session
     end
 
-    QBWC.logger_info("Job '#{name}' - Total requests available: #{reqs.try(:length) || 0}", context: 'JOB', level: :debug) if QBWC.log_requests_and_responses
+    QBWC.log("Job '#{name}' - Total requests available: #{reqs.try(:length) || 0}", context: 'JOB', level: :debug) if QBWC.log_requests_and_responses
     ri = request_index session
-    QBWC.logger_info("Job '#{name}' - Current request index: #{ri}", context: 'JOB')
+    QBWC.log("Job '#{name}' - Current request index: #{ri}", context: 'JOB')
     if ri.nil? || reqs.nil? || ri >= reqs.length
-      QBWC.logger_info("Job '#{name}' - NO MORE REQUESTS (all completed)", context: 'JOB')
+      QBWC.log("Job '#{name}' - NO MORE REQUESTS (all completed)", context: 'JOB')
       return nil
     end
     nr = reqs[ri]
-    QBWC.logger_info("Job '#{name}' - Next request content: #{nr}", context: 'JOB', level: :debug) if QBWC.log_requests_and_responses
+    QBWC.log("Job '#{name}' - Next request content: #{nr}", context: 'JOB', level: :debug) if QBWC.log_requests_and_responses
     return QBWC::Request.new(nr) if nr
   end
   alias :next :next_request  # Deprecated method name 'next'
 
   def reset
-    QBWC.logger_info("Job '#{name}' - RESET (clearing request index and requests)", context: 'JOB')
+    QBWC.log("Job '#{name}' - RESET (clearing request index and requests)", context: 'JOB')
     @request_index = {}
     @requests = {} unless self.requests_provided_when_job_added
   end

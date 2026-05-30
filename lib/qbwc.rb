@@ -87,7 +87,7 @@ module QBWC
   end
 
   # Logger helper method for QBWC debugging with descriptive formatting
-  def self.logger_info(message, context: nil, level: :info)
+  def self.log(message, context: nil, level: :info)
     return unless log_enabled
 
     log_target = logger
@@ -141,9 +141,9 @@ module QBWC
 
     def pending_jobs(company, session = QBWC::Session.get)
       js = jobs
-      QBWC.logger_info("#{js.length} jobs exist, checking for pending jobs for company '#{company}'", context: 'JOB')
+      QBWC.log("#{js.length} jobs exist, checking for pending jobs for company '#{company}'", context: 'JOB')
       pending = storage_module::Job.sort_in_time_order(js.select {|job| job.company == company && job.pending?(session)})
-      QBWC.logger_info("Found #{pending.length} pending jobs: #{pending.map(&:name).join(', ')}", context: 'JOB')
+      QBWC.log("Found #{pending.length} pending jobs: #{pending.map(&:name).join(', ')}", context: 'JOB')
       pending
     end
     
